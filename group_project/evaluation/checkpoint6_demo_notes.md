@@ -19,11 +19,11 @@ Role 4 reports evaluation and QA readiness only. Retrieval integration and final
 
 | Metric | Config A: lexical BM25+TF-IDF top5 | Config B: lexical top1 | Delta |
 | --- | --- | --- | --- |
-| Faithfulness | 0.980 | 0.920 | +0.060 |
-| Answer Relevance | 0.986 | 0.971 | +0.015 |
-| Context Recall | 0.967 | 0.881 | +0.086 |
-| Context Precision | 0.787 | 0.934 | -0.147 |
-| Average | 0.930 | 0.926 | +0.004 |
+| Faithfulness | 0.532 | 0.328 | +0.204 |
+| Answer Relevance | 0.877 | 0.616 | +0.261 |
+| Context Recall | 0.868 | 0.769 | +0.099 |
+| Context Precision | 0.332 | 0.354 | -0.022 |
+| Average | 0.652 | 0.517 | +0.135 |
 
 ## A/B Takeaway
 
