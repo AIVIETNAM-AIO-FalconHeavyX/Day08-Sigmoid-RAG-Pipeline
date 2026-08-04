@@ -1,87 +1,77 @@
 [
   {
-    "question": "Trình bày 4 định luật thay đổi hành vi (Four Laws of Behaviour Change) trong Atomic Habits?",
-    "expected_answer": "Bốn định luật gồm: 1) Cue - Make it obvious (Tạo tín hiệu rõ ràng), 2) Craving - Make it attractive (Làm cho hành vi hấp dẫn), 3) Response - Make it easy (Làm cho hành vi dễ thực hiện), 4) Reward - Make it satisfying (Tạo phần thưởng thỏa mãn).",
-    "expected_context": "Atomic_Habits_James_Clear.md"
-  },
-  {
-    "question": "Theo James Clear, tại sao thay đổi hành vi lại bắt đầu từ thay đổi bản ngã (identity)?",
-    "expected_answer": "Thay đổi hành vi thật sự là thay đổi bản ngã: bạn không vươn tới tầm của mục tiêu, mà rơi xuống tầm của hệ thống. Thói quen dựa trên bản ngã hiệu quả hơn thói quen dựa trên kết quả.",
-    "expected_context": "Atomic_Habits_James_Clear.md"
-  },
-  {
-    "question": "Cal Newport định nghĩa 'deep work' như thế nào?",
-    "expected_answer": "Deep work là khả năng tập trung không bị phân tâm vào một nhiệm vụ đòi hỏi nhận thức cao. Đó là kỹ năng giúp nhanh chóng nắm vững thông tin phức tạp và tạo ra kết quả tốt hơn trong thời gian ngắn hơn.",
-    "expected_context": "Deep_Work_Cal_Newport.md"
-  },
-  {
-    "question": "Bốn triết lý thực hành deep work theo Cal Newport gồm những gì?",
-    "expected_answer": "Bốn triết lý: Monastic (cô lập kéo dài), Bimodal (luân phiên tuần/mùa), Rhythmic (cùng khung giờ mỗi ngày), và Journalistic (bất cứ khi nào có thời gian).",
-    "expected_context": "Deep_Work_Cal_Newport.md"
-  },
-  {
-    "question": "Hệ thống 1 và Hệ thống 2 trong 'Thinking, Fast and Slow' khác nhau thế nào?",
-    "expected_answer": "Hệ thống 1 hoạt động nhanh, trực giác, cảm xúc, tự động. Hệ thống 2 hoạt động chậm, có chủ đích, phân tích, phân bổ sự chú ý cho các hoạt động tư duy nặng.",
-    "expected_context": "Thinking_Fast_and_Slow_Daniel_Kahneman.md"
-  },
-  {
-    "question": "Hiệu ứng sở hữu (Endowment Effect) là gì theo Daniel Kahneman?",
-    "expected_answer": "Con người đòi hỏi nhiều hơn rất nhiều để từ bỏ một vật so với số tiền họ sẵn sàng trả để có được nó.",
-    "expected_context": "Thinking_Fast_and_Slow_Daniel_Kahneman.md"
-  },
-  {
-    "question": "7 thói quen của Stephen Covey gồm những thói quen nào?",
-    "expected_answer": "Habit 1 Be Proactive, Habit 2 Begin with the End in Mind, Habit 3 Put First Things First, Habit 4 Think Win-Win, Habit 5 Seek First to Understand Then to Be Understood, Habit 6 Synergise, Habit 7 Sharpen the Saw.",
-    "expected_context": "The_7_Habits_Stephen_Covey.md"
-  },
-  {
-    "question": "Habit 7 'Sharpen the Saw' trong 7 thói quen là gì?",
-    "expected_answer": "Sharpen the Saw nghĩa là tái tạo năng lượng ở 4 chiều: thể chất, tinh thần, trí tuệ và xã hội-cảm xúc.",
-    "expected_context": "The_7_Habits_Stephen_Covey.md"
-  },
-  {
-    "question": "Carol Dweck phân biệt fixed mindset và growth mindset như thế nào?",
-    "expected_answer": "Fixed mindset: khả năng tĩnh, tránh thách thức, dễ bỏ cuộc. Growth mindset: khả năng có thể phát triển, đón nhận thách thức, kiên trì qua thất bại.",
-    "expected_context": "Mindset_Carol_Dweck.md"
-  },
-  {
-    "question": "Theo Carol Dweck, khen ngợi thế nào là tốt nhất?",
-    "expected_answer": "Khen quá trình và chiến lược thay vì khen tài năng bẩm sinh. 'Bạn đã nỗ lực' tốt hơn 'Bạn thật thông minh'.",
-    "expected_context": "Mindset_Carol_Dweck.md"
-  },
-  {
-    "question": "Sách 'Machine Learning Yearning' tập trung vào vấn đề gì?",
-    "expected_answer": "Sách tập trung vào các chiến lược thực tiễn để ra quyết định trong các dự án machine learning: cách phân chia dữ liệu train/dev/test, xử lý bias/variance, chọn error metrics, xây dựng hệ thống ML hiệu quả.",
+    "question": "What does Machine Learning Yearning recommend for error analysis?",
+    "expected_answer": "Machine Learning Yearning recommends using error analysis to inspect development-set mistakes, identify dominant error categories, and prioritize the highest-impact improvements.",
     "expected_context": "machine-learning-yearning.md"
   },
   {
-    "question": "Sách 'Data Mining with Python' giới thiệu những thuật toán nào?",
-    "expected_answer": "Giới thiệu các thuật toán data mining phổ biến như phân cụm (K-means), khai phá tập phổ biến (Apriori, FP-Growth), phân loại, và phân tích association rules với ví dụ bằng Python.",
-    "expected_context": "Data_Mining_with_Python__Theory-_Application-_and_Case_Studies.md"
+    "question": "Why is a single-number evaluation metric useful in machine learning projects?",
+    "expected_answer": "A single-number evaluation metric helps teams compare models quickly and make consistent progress decisions during iterative development.",
+    "expected_context": "machine-learning-yearning.md"
   },
   {
-    "question": "Sách 'Big Data Analytics' đề cập những chủ đề nào?",
-    "expected_answer": "Sách trình bày các công nghệ NoSQL, Hadoop, MapReduce, xử lý dữ liệu streaming, khai phá dữ liệu quy mô lớn, và các ứng dụng phân tích big data trong doanh nghiệp.",
+    "question": "What is the purpose of train dev and test splits in ML system development?",
+    "expected_answer": "Train, dev, and test splits separate model fitting, tuning, and final evaluation so performance estimates remain meaningful.",
+    "expected_context": "machine-learning-yearning.md"
+  },
+  {
+    "question": "What are common stages in a data mining workflow?",
+    "expected_answer": "A data mining workflow commonly includes problem definition, data collection, preprocessing, modeling, evaluation, and interpretation.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "How does Data Mining with Python connect theory and case studies?",
+    "expected_answer": "It connects theory and case studies by explaining data mining concepts and then applying them to practical Python examples and real analysis tasks.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "Which Python libraries are commonly associated with data mining tasks?",
+    "expected_answer": "Common Python data mining libraries include NumPy, pandas, scikit-learn, and visualization tools used for cleaning, modeling, and analysis.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "What makes big data analytics different from traditional data analysis?",
+    "expected_answer": "Big data analytics deals with larger scale, higher velocity, greater variety, and more complex processing requirements than traditional data analysis.",
     "expected_context": "big-data-analytics.md"
   },
   {
-    "question": "Sách 'Mining the Social Web' tập trung vào lĩnh vực nào?",
-    "expected_answer": "Sách hướng dẫn khai phá dữ liệu từ các mạng xã hội: thu thập dữ liệu từ Twitter, Facebook, phân tích đồ thị xã hội, trích xuất thực thể, phân tích tình cảm và xu hướng cộng đồng.",
+    "question": "What are the typical challenges of big data systems?",
+    "expected_answer": "Typical big data challenges include storage, distributed processing, data quality, scalability, privacy, and extracting useful insights from large heterogeneous datasets.",
+    "expected_context": "big-data-analytics.md"
+  },
+  {
+    "question": "Why is distributed processing important for big data analytics?",
+    "expected_answer": "Distributed processing is important because big datasets often exceed the capacity of a single machine and require parallel computation across multiple nodes.",
+    "expected_context": "big-data-analytics.md"
+  },
+  {
+    "question": "What does Mining the Social Web focus on?",
+    "expected_answer": "Mining the Social Web focuses on collecting, analyzing, and extracting patterns from social platforms, networks, and user-generated web data.",
     "expected_context": "Mining-the-social-web.md"
   },
   {
-    "question": "Sách 'Introduction to Quantum Mechanics' phù hợp với đối tượng nào?",
-    "expected_answer": "Sách dành cho sinh viên vật lý, kỹ sư và nhà nghiên cứu muốn nắm vững nền tảng cơ học lượng tử: hệ ràng buộc, dao động tử điều hòa, toán tử, hàm sóng, và moment động lượng.",
+    "question": "What are examples of social web mining tasks?",
+    "expected_answer": "Examples include social network analysis, sentiment analysis, content mining, user behavior analysis, and discovering communities or influential users.",
+    "expected_context": "Mining-the-social-web.md"
+  },
+  {
+    "question": "Why is API access important when mining social web data?",
+    "expected_answer": "API access is important because it provides structured, repeatable, and authorized ways to collect social web data for analysis.",
+    "expected_context": "Mining-the-social-web.md"
+  },
+  {
+    "question": "What topics does an introduction to quantum mechanics usually cover?",
+    "expected_answer": "An introduction to quantum mechanics usually covers wave functions, operators, measurement, uncertainty, and foundational equations such as the Schrodinger equation.",
     "expected_context": "introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md"
   },
   {
-    "question": "Làm thế nào để tạo thói quen tốt theo Atomic Habits?",
-    "expected_answer": "Áp dụng 4 định luật: làm tín hiệu rõ ràng (cue), biến hành vi thành hấp dẫn (craving), giảm ma sát để dễ thực hiện (response), và tạo phần thưởng ngay lập tức (reward). Tập trung vào bản ngã muốn trở thành.",
-    "expected_context": "Atomic_Habits_James_Clear.md"
+    "question": "How does quantum mechanics differ from classical mechanics?",
+    "expected_answer": "Quantum mechanics differs from classical mechanics by describing physical systems probabilistically through states, operators, and measurement outcomes rather than deterministic trajectories alone.",
+    "expected_context": "introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md"
   },
   {
-    "question": "Rule #2 'Embrace Boredness' trong Deep Work nói gì?",
-    "expected_answer": "Để thành công với deep work, bạn phải rèn luyện bộ não chống phân tâm. Lên lịch cụ thể cho những khoảng phân tâm và sử dụng internet ít hơn.",
-    "expected_context": "Deep_Work_Cal_Newport.md"
+    "question": "What should the RAG system do if asked about Shopee refund deadlines with this book corpus?",
+    "expected_answer": "The system should state that it cannot verify Shopee refund deadlines from the current book-focused corpus.",
+    "expected_context": "unsupported"
   }
 ]

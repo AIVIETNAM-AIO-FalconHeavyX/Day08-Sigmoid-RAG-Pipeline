@@ -1,134 +1,127 @@
 """
 Task 6 — Lexical Search Module (BM25).
 
-Pure-Python implementation (không cần rank-bm25). BM25 dùng các tham số
-chuẩn k1=1.5, b=0.75 theo Robertson & Zaragoza (2009).
+Mặc định sử dụng BM25. Nếu dùng phương pháp khác (TF-IDF, Elasticsearch,
+Weaviate BM25 built-in), hãy giải thích cơ chế trong buổi demo → +5 bonus.
 
-Cách hoạt động:
-- Term Frequency (TF): từ xuất hiện nhiều → điểm cao (với saturation).
-- Inverse Document Frequency (IDF): từ hiếm → quan trọng hơn.
-- Document length normalization: document dài không bị ưu tiên quá mức.
+Cài đặt:
+    pip install rank-bm25
+
+BM25 hoạt động thế nào:
+    - Term Frequency (TF): từ xuất hiện nhiều trong document → điểm cao
+    - Inverse Document Frequency (IDF): từ hiếm → quan trọng hơn
+    - Document length normalization: document dài không bị ưu tiên quá mức
+    - Formula: score(q,d) = Σ IDF(qi) * (tf(qi,d) * (k1+1)) / (tf(qi,d) + k1*(1-b+b*|d|/avgdl))
+    - k1=1.5 (term saturation), b=0.75 (length normalization)
 """
 
-from __future__ import annotations
-
-import math
-import re
 from pathlib import Path
+import re
 
-from .task4_chunking_indexing import load_documents, chunk_documents
+import numpy as np
+from rank_bm25 import BM25Okapi
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+STANDARDIZED_DIR = Path(__file__).parent.parent / "data" / "standardized"
 
 CORPUS: list[dict] = []
-_BM25_STATE: dict | None = None
-
-
-# =============================================================================
-# TOKENIZER
-# =============================================================================
-
-_TOKEN_RE = re.compile(r"[A-Za-zÀ-ỹ0-9]+")
+_BM25: BM25Okapi | None = None
 
 
 def _tokenize(text: str) -> list[str]:
-    """Lowercase + tách thành các token alphanumeric (covers Vietnamese + English)."""
-    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
+    """Tokenize text for BM25 while preserving words, numbers, and Vietnamese text."""
+    return re.findall(r"\w+", text.lower(), flags=re.UNICODE)
 
 
-# =============================================================================
-# BM25 CORE
-# =============================================================================
-
-class _BM25:
-    """Pure-Python BM25 (Okapi)."""
-
-    def __init__(self, corpus_tokens: list[list[str]], k1: float = 1.5, b: float = 0.75):
-        self.k1 = k1
-        self.b = b
-        self.docs = corpus_tokens
-        self.doc_lens = [len(d) for d in corpus_tokens]
-        self.avgdl = sum(self.doc_lens) / max(1, len(self.doc_lens))
-        self.doc_freqs: dict[str, int] = {}
-        self.df: list[dict[str, int]] = []
-        for tokens in corpus_tokens:
-            tf: dict[str, int] = {}
-            for tok in tokens:
-                tf[tok] = tf.get(tok, 0) + 1
-            self.df.append(tf)
-            for tok in tf:
-                self.doc_freqs[tok] = self.doc_freqs.get(tok, 0) + 1
-        self.n_docs = len(corpus_tokens)
-        # IDF — Robertson/Sparck Jones formulation với +1 để ổn định.
-        self.idf: dict[str, float] = {
-            tok: math.log((self.n_docs - df + 0.5) / (df + 0.5) + 1)
-            for tok, df in self.doc_freqs.items()
-        }
-
-    def get_scores(self, query_tokens: list[str]) -> list[float]:
-        scores = [0.0] * self.n_docs
-        for q in query_tokens:
-            if q not in self.idf:
-                continue
-            idf = self.idf[q]
-            for idx, tf_dict in enumerate(self.df):
-                f = tf_dict.get(q, 0)
-                if f == 0:
-                    continue
-                dl = self.doc_lens[idx]
-                denom = f + self.k1 * (1 - self.b + self.b * dl / max(1.0, self.avgdl))
-                scores[idx] += idf * (f * (self.k1 + 1)) / denom
-        return scores
+def _load_corpus() -> list[dict]:
+    """Load Markdown documents from data/standardized/ as the lexical corpus."""
+    corpus = []
+    for path in sorted(STANDARDIZED_DIR.rglob("*.md")):
+        content = path.read_text(encoding="utf-8").strip()
+        if not content:
+            continue
+        corpus.append({
+            "content": content,
+            "metadata": {
+                "source": str(path.relative_to(STANDARDIZED_DIR)),
+                "path": str(path),
+                "type": path.parent.name,
+            },
+        })
+    return corpus
 
 
-def _build_corpus_and_index() -> tuple[list[dict], _BM25]:
-    docs = load_documents()
-    chunks = chunk_documents(docs)
-    corpus_tokens = [_tokenize(c["content"]) for c in chunks]
-    return chunks, _BM25(corpus_tokens)
+def build_bm25_index(corpus: list[dict]):
+    """
+    Xây dựng BM25 index từ corpus.
+
+    Args:
+        corpus: List of {'content': str, 'metadata': dict}
+    """
+    tokenized_corpus = [_tokenize(doc["content"]) for doc in corpus]
+    return BM25Okapi(tokenized_corpus)
 
 
-def build_bm25_index(corpus: list[dict]) -> _BM25:
-    """Public API — rebuild BM25 from an explicit corpus."""
-    corpus_tokens = [_tokenize(c["content"]) for c in corpus]
-    return _BM25(corpus_tokens)
+def _ensure_index() -> tuple[list[dict], BM25Okapi | None]:
+    global CORPUS, _BM25
+    if not CORPUS:
+        CORPUS = _load_corpus()
+    if CORPUS and _BM25 is None:
+        _BM25 = build_bm25_index(CORPUS)
+    return CORPUS, _BM25
 
 
-def _ensure_index() -> tuple[list[dict], _BM25]:
-    """Lazily build the global BM25 index from the vector store corpus."""
-    global _BM25_STATE
-    if _BM25_STATE is None:
-        corpus, bm25 = _build_corpus_and_index()
-        _BM25_STATE = {"corpus": corpus, "bm25": bm25}
-        return corpus, bm25
-    return _BM25_STATE["corpus"], _BM25_STATE["bm25"]
+def _fallback_tfidf_scores(query: str, corpus: list[dict]) -> np.ndarray:
+    """Fallback for out-of-vocabulary queries so lexical_search still ranks docs."""
+    texts = [doc["content"] for doc in corpus]
+    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=True)
+    matrix = vectorizer.fit_transform(texts + [query])
+    return cosine_similarity(matrix[-1], matrix[:-1]).ravel()
 
 
 def lexical_search(query: str, top_k: int = 10) -> list[dict]:
-    """Tìm kiếm từ khóa sử dụng BM25.
+    """
+    Tìm kiếm từ khóa sử dụng BM25.
+
+    Args:
+        query: Câu truy vấn
+        top_k: Số lượng kết quả tối đa
 
     Returns:
-        List of {'content': str, 'score': float, 'metadata': dict}
-        Sorted by BM25 score descending.
+        List of {
+            'content': str,
+            'score': float,      # BM25 score
+            'metadata': dict
+        }
+        Sorted by score descending.
     """
     corpus, bm25 = _ensure_index()
-    query_tokens = _tokenize(query)
-    if not query_tokens:
+    if not corpus or bm25 is None or top_k <= 0:
         return []
-    scores = bm25.get_scores(query_tokens)
-    # Sort by score desc, keep top_k positive scores.
-    ranked = sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
-    results: list[dict] = []
-    for idx, score in ranked[:top_k]:
+
+    tokenized_query = _tokenize(query)
+    scores = bm25.get_scores(tokenized_query) if tokenized_query else np.zeros(len(corpus))
+
+    if float(np.max(scores)) <= 0:
+        scores = _fallback_tfidf_scores(query, corpus)
+
+    top_indices = np.argsort(scores)[::-1][:top_k]
+    results = []
+    for idx in top_indices:
+        score = float(scores[idx])
         if score <= 0:
-            break
+            continue
         results.append({
             "content": corpus[idx]["content"],
-            "score": round(float(score), 4),
+            "score": score,
             "metadata": corpus[idx]["metadata"],
         })
     return results
 
 
 if __name__ == "__main__":
-    results = lexical_search("Atomic Habits James Clear four laws", top_k=5)
+    # Test
+    results = lexical_search("phương thức thanh toán shopee", top_k=5)
     for r in results:
         print(f"[{r['score']:.3f}] {r['content'][:100]}...")

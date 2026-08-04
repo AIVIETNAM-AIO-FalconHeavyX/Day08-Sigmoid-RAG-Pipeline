@@ -1,32 +1,34 @@
-# RAG Evaluation Results — Book Review Pipeline
-**Corpus:** 17 golden Q&A pairs, 10 books.
+# RAG Evaluation Results
 
-## 1. Retrieval Metrics (Hit@5, MRR, Context Recall)
-| Config | Hit@5 | MRR | Context Recall |
-|---|---|---|---|
-| A. Hybrid (semantic + BM25) + RRF + PageIndex fallback | 1.000 | 0.750 | 1.000 |
-| B. Dense-only (no RRF, no fallback) | 0.471 | 0.289 | 0.471 |
+## Framework
 
-## 2. Generation Metrics (offline proxies)
-| Config | Faithfulness (proxy) | Answer Relevance (proxy) |
-|---|---|---|
-| A. Hybrid | 0.956 | 0.378 |
-| B. Dense-only | 0.825 | 0.160 |
+Checkpoint 5 Role 4 uses an offline retrieval-based evaluation harness. It is RAGAS-compatible in structure but avoids LLM judge calls until API keys and the full Task 9/10 pipeline are available.
 
-## 3. RAGAS Metrics
-> `ragas` package không khả dụng trong môi trường offline — bỏ qua metric này.
-> Cài `pip install ragas==0.1.21 datasets` rồi chạy lại để thu 4 metrics chuẩn.
+## Overall Scores
 
-## 4. Worst Performers
-Các câu hỏi có Hit@5 = 0 (retriever không tìm ra source mong đợi):
+| Metric | Config A: lexical BM25+TF-IDF top5 | Config B: lexical top1 | Delta |
+| --- | --- | --- | --- |
+| Faithfulness | 0.980 | 0.920 | +0.060 |
+| Answer Relevance | 0.986 | 0.971 | +0.015 |
+| Context Recall | 0.967 | 0.881 | +0.086 |
+| Context Precision | 0.787 | 0.934 | -0.147 |
+| Average | 0.930 | 0.926 | +0.004 |
 
-| # | Question | Expected source |
-|---|---|---|
-| — | (Tất cả câu hỏi đều được retrieve đúng) | — |
+## A/B Comparison Analysis
 
-## 5. Khuyến nghị cải tiến
-- Đổi sang embedding thật (`BAAI/bge-m3` hoặc `sentence-transformers/all-MiniLM-L6-v2`) thay hash-trick khi môi trường có pip.
-- Tăng `CHUNK_SIZE` lên 1200 nếu retrieval trả về quá nhiều chunk nhiễu; giảm overlap xuống 50 để giảm trùng lặp.
-- Bật PageIndex API thật (cần đăng ký https://pageindex.ai/) để có fallback quality cao hơn cho query ngoài domain.
-- Dùng Jina Reranker (`JINA_API_KEY`) thay RRF — cross-encoder hiểu ngữ nghĩa tốt hơn reciprocal rank fusion.
-- Bật LLM thật qua OpenRouter (model `openai/gpt-4o-mini:free`) thay extractive fallback để có câu trả lời mạch lạc hơn.
+Config A retrieves up to five chunks using the Role 4 lexical search implementation. Config B restricts retrieval to the single highest lexical result. The comparison highlights whether broader evidence improves recall without overly diluting precision.
+
+## Worst Performers
+
+| # | Question | Faithfulness | Relevance | Recall | Failure Stage | Top Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | What should the RAG system do if asked about Shopee refund deadlines with this book corpus? | 0.867 | 0.786 | 0.500 | Retrieval | legal/big-data-analytics.md |
+| 2 | How does quantum mechanics differ from classical mechanics? | 0.950 | 1.000 | 1.000 | Retrieval | legal/introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md |
+| 3 | What topics does an introduction to quantum mechanics usually cover? | 0.941 | 1.000 | 1.000 | Retrieval | legal/introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md |
+
+## Recommendations
+
+1. Calibrate the final fallback threshold after Task 5 semantic scores are available.
+2. Re-run this evaluation with real Task 9/10 generated answers before demo.
+3. Replace heuristic metrics with RAGAS once API quota is available.
+4. Keep unsupported-domain questions in the golden set to catch hallucinated answers.
