@@ -1,17 +1,77 @@
 [
   {
-    "question": "Người mua có thể yêu cầu trả hàng/hoàn tiền trong thời hạn bao lâu sau khi nhận hàng?",
-    "expected_answer": "Trong vòng 15 ngày kể từ khi giao hàng thành công (24 giờ đối với thực phẩm tươi sống/đông lạnh).",
-    "expected_context": "Trang Returns and Refunds Policy, mục Return/Refund Eligibility"
+    "question": "What does Machine Learning Yearning recommend for error analysis?",
+    "expected_answer": "Machine Learning Yearning recommends using error analysis to inspect development-set mistakes, identify dominant error categories, and prioritize the highest-impact improvements.",
+    "expected_context": "machine-learning-yearning.md"
   },
   {
-    "question": "Shopee hỗ trợ những phương thức thanh toán nào?",
-    "expected_answer": "ShopeePay Wallet, thẻ tín dụng/ghi nợ, trả góp qua thẻ, QR Code, chuyển khoản qua app ngân hàng, thẻ NAPAS, Apple Pay, Google Pay, và COD.",
-    "expected_context": "Trang Payment Methods Overview"
+    "question": "Why is a single-number evaluation metric useful in machine learning projects?",
+    "expected_answer": "A single-number evaluation metric helps teams compare models quickly and make consistent progress decisions during iterative development.",
+    "expected_context": "machine-learning-yearning.md"
   },
   {
-    "question": "Người bán không được đăng bán những sản phẩm nào?",
-    "expected_answer": "Hàng giả/nhái, sản phẩm bất hợp pháp, vi phạm sở hữu trí tuệ, và các mặt hàng nằm trong danh sách cấm của sàn.",
-    "expected_context": "Trang Product Listing Regulations, mục Prohibited Content"
+    "question": "What is the purpose of train dev and test splits in ML system development?",
+    "expected_answer": "Train, dev, and test splits separate model fitting, tuning, and final evaluation so performance estimates remain meaningful.",
+    "expected_context": "machine-learning-yearning.md"
+  },
+  {
+    "question": "What are common stages in a data mining workflow?",
+    "expected_answer": "A data mining workflow commonly includes problem definition, data collection, preprocessing, modeling, evaluation, and interpretation.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "How does Data Mining with Python connect theory and case studies?",
+    "expected_answer": "It connects theory and case studies by explaining data mining concepts and then applying them to practical Python examples and real analysis tasks.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "Which Python libraries are commonly associated with data mining tasks?",
+    "expected_answer": "Common Python data mining libraries include NumPy, pandas, scikit-learn, and visualization tools used for cleaning, modeling, and analysis.",
+    "expected_context": "Data Mining with Python_ Theory, Application, and Case Studies.md"
+  },
+  {
+    "question": "What makes big data analytics different from traditional data analysis?",
+    "expected_answer": "Big data analytics deals with larger scale, higher velocity, greater variety, and more complex processing requirements than traditional data analysis.",
+    "expected_context": "big-data-analytics.md"
+  },
+  {
+    "question": "What are the typical challenges of big data systems?",
+    "expected_answer": "Typical big data challenges include storage, distributed processing, data quality, scalability, privacy, and extracting useful insights from large heterogeneous datasets.",
+    "expected_context": "big-data-analytics.md"
+  },
+  {
+    "question": "Why is distributed processing important for big data analytics?",
+    "expected_answer": "Distributed processing is important because big datasets often exceed the capacity of a single machine and require parallel computation across multiple nodes.",
+    "expected_context": "big-data-analytics.md"
+  },
+  {
+    "question": "What does Mining the Social Web focus on?",
+    "expected_answer": "Mining the Social Web focuses on collecting, analyzing, and extracting patterns from social platforms, networks, and user-generated web data.",
+    "expected_context": "Mining-the-social-web.md"
+  },
+  {
+    "question": "What are examples of social web mining tasks?",
+    "expected_answer": "Examples include social network analysis, sentiment analysis, content mining, user behavior analysis, and discovering communities or influential users.",
+    "expected_context": "Mining-the-social-web.md"
+  },
+  {
+    "question": "Why is API access important when mining social web data?",
+    "expected_answer": "API access is important because it provides structured, repeatable, and authorized ways to collect social web data for analysis.",
+    "expected_context": "Mining-the-social-web.md"
+  },
+  {
+    "question": "What topics does an introduction to quantum mechanics usually cover?",
+    "expected_answer": "An introduction to quantum mechanics usually covers wave functions, operators, measurement, uncertainty, and foundational equations such as the Schrodinger equation.",
+    "expected_context": "introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md"
+  },
+  {
+    "question": "How does quantum mechanics differ from classical mechanics?",
+    "expected_answer": "Quantum mechanics differs from classical mechanics by describing physical systems probabilistically through states, operators, and measurement outcomes rather than deterministic trajectories alone.",
+    "expected_context": "introduction-to-quantum-mechanics-david-j-darrell--annas-archive--libgenrs-nf-2695391.md"
+  },
+  {
+    "question": "What should the RAG system do if asked about Shopee refund deadlines with this book corpus?",
+    "expected_answer": "The system should state that it cannot verify Shopee refund deadlines from the current book-focused corpus.",
+    "expected_context": "unsupported"
   }
 ]
