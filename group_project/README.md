@@ -1,105 +1,106 @@
-# Bài Tập Nhóm — E-commerce Support RAG Chatbot
+# Bài Tập Nhóm — Book Review RAG Chatbot (Topic 7)
 
 ## Mục Tiêu
 
-Sau khi hoàn thành bài cá nhân, nhóm ngồi lại để xây dựng **1 trong 2 sản phẩm**:
+Nhóm tự đảm nhận **toàn bộ 6 role** để hoàn thành pipeline RAG end-to-end với dữ liệu sách thật (Topic 7: Trợ lý Review & Tóm tắt Sách Chuyên Sâu).
 
 ---
 
-## Yêu cầu 1: Sản phẩm nhóm RAG Chatbot
+## Sản Phẩm Chính
 
-Xây dựng chatbot trả lời câu hỏi về chính sách thương mại điện tử và hỗ trợ khách hàng liên quan.
+### 1. RAG Chatbot (`app.py`)
+- **UI**: Streamlit với chat memory + sidebar cấu hình.
+- **Pipeline**: Hybrid Retrieval (Hash-Trick Dense 1024-dim + BM25) → RRF Rerank → PageIndex Vectorless Fallback → Extractive Generation có Citation.
+- **Citation**: mỗi khẳng định kèm `[<Tên sách>, 2026]`.
 
-**Yêu cầu:**
-- Giao diện chat (Streamlit / Gradio / Chainlit)
-- Trả lời có citation (dựa trên Task 10)
-- Hỗ trợ follow-up questions (conversation memory)
-- Hiển thị source documents đã dùng
-
-**Stack gợi ý:**
-```
-Chainlit/Streamlit → Retrieval (Task 9) → Generation (Task 10) → Display
-```
-
----
-
-## Yêu cầu 2: RAG Evaluation Pipeline
-
-Sử dụng **1 trong 3 framework** sau để evaluate pipeline RAG của nhóm:
-
-### Framework lựa chọn
-
-| Framework | Cài đặt | Đặc điểm |
-|-----------|---------|-----------|
-| [DeepEval](https://github.com/confident-ai/deepeval) | `pip install deepeval` | Nhiều metric built-in, dễ integrate với pytest |
-| [RAGAS](https://github.com/explodinggradients/ragas) | `pip install ragas` | Chuẩn industry cho RAG eval, 3 trục chính |
-| [TruLens](https://github.com/truera/trulens) | `pip install trulens` | Dashboard UI, feedback functions mạnh |
-
-### Yêu cầu Evaluation
-
-1. **Tạo Golden Dataset** — tối thiểu 15 cặp Q&A (question, expected_answer, expected_context)
-2. **Chạy evaluation** trên toàn bộ golden dataset với các metrics sau:
-   - **Faithfulness** — câu trả lời có bám đúng context không?
-   - **Answer Relevance** — câu trả lời có đúng câu hỏi không?
-   - **Context Recall** — retriever có lấy đủ evidence không?
-   - **Context Precision** — trong context lấy về, bao nhiêu % thực sự hữu ích?
-3. **So sánh A/B** — chạy eval trên ít nhất 2 config khác nhau (ví dụ: có reranking vs không reranking, hoặc hybrid vs dense-only)
-4. **Báo cáo** — bảng điểm + phân tích worst performers + đề xuất cải tiến
-
-Xem code mẫu (DeepEval/RAGAS/TruLens) chi tiết trong `README.md` gốc mục "Yêu cầu 2".
-
-### Deliverable Evaluation
-
-- [ ] File `group_project/evaluation/golden_dataset.json` — 15+ cặp Q&A
-- [ ] File `group_project/evaluation/eval_pipeline.py` — script chạy evaluation
-- [ ] File `group_project/evaluation/results.md` — bảng điểm + phân tích
-- [ ] So sánh A/B ít nhất 2 configs
-
----
-
-## Yêu Cầu Chung
-
-1. **Tích hợp pipeline** từ bài cá nhân của các thành viên
-2. **Demo hoạt động được** trong buổi trình bày (chạy local hoặc deploy)
-3. **Evaluation pipeline** chạy được và có báo cáo kết quả
-4. **Code push lên repository** chung của nhóm
-5. **README** mô tả kiến trúc và phân công (điền bên dưới)
+### 2. RAG Evaluation Pipeline (`group_project/evaluation/`)
+- 17 cặp Q&A trong `golden_dataset.json`.
+- 2 config A/B:
+  - **A**: hybrid (semantic + BM25 + RRF + PageIndex fallback)
+  - **B**: dense-only (no RRF, no fallback)
+- 6 metric: Hit@5, MRR, Context Recall (retrieval) + Faithfulness/Answer Relevance proxies (generation).
+- Tích hợp RAGAS (chạy khi `ragas` package có sẵn).
 
 ---
 
 ## Kiến Trúc Hệ Thống
 
 ```
-[Vẽ diagram kiến trúc ở đây]
+[Query]
+    │
+    ▼
+┌──────────────────────────┐
+│ Task 5: Semantic Search  │  ← embedding = hash-trick 1024-dim (stdib-only)
+│ (cosine similarity)      │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ Task 6: BM25 Search      │  ← pure-Python BM25 (k1=1.5, b=0.75)
+│ (lexical matching)       │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ Task 7: RRF Rerank       │  ← RRF(d) = Σ 1/(60 + rank_r(d))
+└────────────┬─────────────┘
+             │
+             ▼
+┌────────────────────────────────────────────┐
+│ Task 9: Pipeline (fallback if cosine<0.05) │
+│  ├→ hybrid results                          │
+│  └→ if best cosine < 0.05 → PageIndex       │
+└────────────┬───────────────────────────────┘
+             │
+             ▼
+┌────────────────────────────────────────────┐
+│ Task 10: Generation                        │
+│  1. reorder_for_llm (lost in the middle)    │
+│  2. format_context (source labels)          │
+│  3. _call_llm (OpenRouter) hoặc            │
+│     _extractive_answer (offline fallback)   │
+└────────────┬───────────────────────────────┘
+             │
+             ▼
+        [Answer + Citations]
 ```
 
 ---
 
 ## Phân Công Công Việc
 
-| Thành viên | MSSV | Nhiệm vụ | Trạng thái |
-|-----------|------|----------|------------|
-| | | | |
-| | | | |
-| | | | |
-| | | | |
+| Role | Thành viên | Nhiệm vụ chính |
+|---|---|---|
+| Role 1 (Team Lead & RAG Architect) | Solo | Tổng hợp pipeline, supervisor, kiến trúc |
+| Role 2 (Data & Pipeline Specialist) | Solo | Task 1 (thu thập sách), Task 3 (convert markdown), Task 4 (chunking + indexing) |
+| Role 3 (Frontend & Chatbot Dev) | Solo | Task 2 (news snapshots), `app.py` (Streamlit UI), Task 10 (generation) |
+| Role 4 (Retrieval & Search) | Solo | Task 5 (semantic search), Task 6 (BM25), Task 7 (RRF rerank) |
+| Role 5 (Vectorless Fallback) | Solo | Task 8 (PageIndex vectorless proxy) |
+| Role 6 (Evaluation & QA) | Solo | golden_dataset.json (17 Q&A), eval_pipeline.py, results.md |
 
 ---
 
 ## Hướng Dẫn Chạy
 
 ```bash
-# Cài đặt dependencies
-pip install -r requirements.txt
+# 1) Chạy toàn bộ pipeline (Task 1 → 10)
+python -m src.task1_collect_legal_docs   # books từ local PDFs
+python -m src.task2_crawl_news           # snapshot metadata JSON
+python -m src.task3_convert_markdown     # PDF/JSON → .md trong data/standardized/
+python -m src.task4_chunking_indexing    # chunk + embed + index vào chroma_db/chroma.sqlite
+python -m src.task9_retrieval_pipeline   # test retrieval + fallback
 
-# Chạy app
+# 2) Chạy evaluation
+python -m group_project.evaluation.eval_pipeline
+
+# 3) Chạy Streamlit UI
 streamlit run app.py
-# hoặc
-chainlit run app.py
 ```
 
 ---
 
-## Lưu ý
+## Lưu Ý Kỹ Thuật
 
-Hãy giữ lại repo này nếu như bạn học track 3 giai đoạn 2, chúng ta sẽ phát triển tiếp dự án lên knowledge graph để khắc phục các câu hỏi hóc búa khi có các câu hỏi khó.
+- **Môi trường offline (không pip)**: toàn bộ implementation dùng **stdlib-only** — hash-trick embedding thay cho `sentence-transformers`, SQLite thay cho ChromaDB, pure-Python BM25 thay cho `rank-bm25`, vectorless proxy (heading-based keyword matching) thay cho PageIndex SDK.
+- **Môi trường production (có pip)**: thay `EMBEDDING_MODEL` sang `BAAI/bge-m3`, đổi `VECTOR_STORE` sang `chromadb`, dùng `rank-bm25` cho lexical search. Các interface `semantic_search`, `lexical_search`, `pageindex_search` giữ nguyên → drop-in replacement.
+- **Cảnh báo RRF (xem README)**: điểm RRF fused chỉ phụ thuộc thứ hạng (top-1 ≈ 1/61 ≈ 0.016). Đừng so `score_threshold` với điểm RRF — pipeline dùng **cosine gốc** của `semantic_search` làm căn cứ quyết định fallback.

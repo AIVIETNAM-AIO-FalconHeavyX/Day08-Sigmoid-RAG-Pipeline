@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>📚 Book Review RAG Chatbot</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+    color: var(--text);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    height: 100vh;
+  }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .sidebar.open { display: block; position: fixed; inset: 0; z-index: 10; }
+  }
+  .sidebar {
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .sidebar h1 {
+    font-size: 18px; margin: 0 0 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sidebar .sub { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+  .section-title {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin: 18px 0 8px;
+  }
+  .suggestion {
+    width: 100%;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.4;
+    transition: all 0.15s;
+  }
+  .suggestion:hover {
+    background: var(--panel-2);
+    border-color: var(--accent);
+    transform: translateX(2px);
+  }
+  .control {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+  }
+  .control label { font-size: 12px; color: var(--muted); }
+  .control input[type=range] {
+    width: 100%; accent-color: var(--accent);
+  }
+  .control .value { font-size: 12px; color: var(--accent); }
+  .footer-info {
+    margin-top: 20px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .footer-info code {
+    background: var(--panel-2); padding: 1px 5px; border-radius: 3px; font-size: 10px;
+  }
+
+  .main {
+    display: flex; flex-direction: column; height: 100vh; min-height: 0;
+  }
+  .topbar {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar h2 { margin: 0; font-size: 16px; }
+  .topbar .status { font-size: 11px; color: var(--good); }
+  .topbar .status.bad { color: var(--warn); }
+  .menu-btn { display: none; background: none; border: none; color: var(--text); font-size: 22px; cursor: pointer; }
+  @media (max-width: 800px) { .menu-btn { display: inline; } }
+
+  .messages {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 20px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .msg {
+    max-width: 760px; padding: 12px 16px;
+    border-radius: 14px; line-height: 1.55;
+    font-size: 14px; white-space: pre-wrap; word-wrap: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: white; border-bottom-right-radius: 4px;
+  }
+  .msg.bot {
+    align-self: flex-start;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.bot.loading { color: var(--muted); font-style: italic; }
+  .msg-meta {
+    font-size: 11px; color: var(--muted);
+    margin-top: 8px;
+  }
+  .sources {
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .source-item {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .source-item .src-head {
+    display: flex; justify-content: space-between; gap: 8px;
+    color: var(--accent); font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .source-item .src-body {
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    max-height: 100px;
+    overflow: hidden;
+    position: relative;
+  }
+  .source-item .src-body::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 30px;
+    background: linear-gradient(to bottom, transparent, rgba(15, 23, 42, 0.6));
+  }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    color: var(--text);
+    margin-left: 4px;
+  }
+  .badge.hybrid { background: rgba(56, 189, 248, 0.2); color: var(--accent); }
+  .badge.pageindex { background: rgba(129, 140, 248, 0.2); color: var(--accent-2); }
+
+  .composer {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    display: flex; gap: 10px;
+  }
+  .composer input {
+    flex: 1;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  .composer input:focus { border-color: var(--accent); }
+  .composer button {
+    padding: 0 20px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: white;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 14px;
+  }
+  .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    margin: 40px auto;
+  }
+  .empty h3 {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <h1>📚 Book Review RAG</h1>
+    <div class="sub">Trợ lý tóm tắt &amp; review sách chuyên sâu</div>
+
+    <div class="section-title">💡 Câu hỏi gợi ý</div>
+    <div id="suggestions"></div>
+
+    <div class="section-title">⚙️ Thiết lập</div>
+    <div class="control">
+      <label>Top-K chunks: <span class="value" id="topk-value">5</span></label>
+      <input id="topk" type="range" min="3" max="10" value="5" />
+    </div>
+
+    <div class="footer-info">
+      <strong>Pipeline:</strong><br>
+      Hybrid Retrieval (Hash-Trick Dense + BM25) → RRF Rerank → PageIndex Fallback → Generation có Citation
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <h2>📚 Book Review RAG Chatbot</h2>
+      <div class="status" id="status">● ready</div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="empty">
+        <h3>Xin chào! 👋</h3>
+        <p>Chọn một câu hỏi gợi ý ở sidebar hoặc nhập câu hỏi của bạn phía dưới.</p>
+      </div>
+    </div>
+
+    <form class="composer" id="composer" onsubmit="return onSubmit(event)">
+      <input id="input" type="text" placeholder="Nhập câu hỏi về review/tóm tắt sách..." autocomplete="off" />
+      <button id="send" type="submit">Gửi</button>
+    </form>
+  </main>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const statusEl = document.getElementById('status');
+const topkInput = document.getElementById('topk');
+const topkValue = document.getElementById('topk-value');
+const suggestionsEl = document.getElementById('suggestions');
+
+let isLoading = false;
+
+topkInput.addEventListener('input', () => { topkValue.textContent = topkInput.value; });
+
+function setLoading(loading, message) {
+  isLoading = loading;
+  sendBtn.disabled = loading;
+  inputEl.disabled = loading;
+  statusEl.textContent = loading ? '● ' + (message || 'thinking…') : '● ready';
+  statusEl.classList.toggle('bad', !!message && message.toLowerCase().includes('error'));
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function clearEmpty() {
+  const empty = messagesEl.querySelector('.empty');
+  if (empty) empty.remove();
+}
+
+function appendUser(text) {
+  clearEmpty();
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function appendBotLoading() {
+  clearEmpty();
+  const div = document.createElement('div');
+  div.className = 'msg bot loading';
+  div.textContent = 'Đang truy xuất và tổng hợp câu trả lời…';
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+
+function renderSources(sources) {
+  if (!sources || !sources.length) return '';
+  const items = sources.slice(0, 5).map((s, i) => {
+    const tag = s.source_tag || 'hybrid';
+    const score = (s.score || 0).toFixed(4);
+    return `
+      <div class="source-item">
+        <div class="src-head">
+          <span>[${i + 1}] ${escapeHtml(s.source || 'unknown')}
+            <span class="badge ${tag}">${tag}</span>
+          </span>
+          <span>${escapeHtml(s.doc_type || '')} | score: ${score}</span>
+        </div>
+        <div class="src-body">${escapeHtml((s.content || '').slice(0, 300))}…</div>
+      </div>`;
+  }).join('');
+  return `<div class="sources"><strong>📚 Nguồn tham khảo (${sources.length})</strong>${items}</div>`;
+}
+
+function appendBotAnswer(loadingEl, payload) {
+  loadingEl.classList.remove('loading');
+  loadingEl.innerHTML =
+    escapeHtml(payload.answer || '(no answer)')
+    + `<div class="msg-meta">via <span class="badge ${payload.retrieval_source || 'hybrid'}">${payload.retrieval_source || 'hybrid'}</span></div>`
+    + renderSources(payload.sources);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function send(query) {
+  if (!query.trim() || isLoading) return;
+  appendUser(query);
+  const loadingEl = appendBotLoading();
+  setLoading(true, 'thinking…');
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query, top_k: parseInt(topkInput.value, 10)}),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    appendBotAnswer(loadingEl, data);
+  } catch (e) {
+    loadingEl.classList.remove('loading');
+    loadingEl.innerHTML = `❌ <strong>Lỗi:</strong> ${escapeHtml(e.message)}`;
+  } finally {
+    setLoading(false);
+    inputEl.focus();
+  }
+}
+
+function onSubmit(ev) {
+  ev.preventDefault();
+  const q = inputEl.value.trim();
+  if (!q) return false;
+  inputEl.value = '';
+  send(q);
+  return false;
+}
+
+async function loadSuggestions() {
+  try {
+    const r = await fetch('/api/suggestions');
+    const data = await r.json();
+    (data.suggestions || []).forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'suggestion';
+      btn.textContent = s;
+      btn.onclick = () => send(s);
+      suggestionsEl.appendChild(btn);
+    });
+  } catch (e) {
+    console.warn('Failed to load suggestions:', e);
+  }
+}
+
+loadSuggestions();
+inputEl.focus();
+</script>
+</body>
+</html>

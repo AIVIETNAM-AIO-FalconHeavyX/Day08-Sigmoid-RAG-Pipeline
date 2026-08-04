@@ -1,0 +1,10 @@
+{
+  "url": "local://data/landing/legal/Thinking_Fast_and_Slow_Daniel_Kahneman.pdf",
+  "title": "Thinking Fast And Slow Daniel Kahneman",
+  "author": "Unknown or embedded in source book",
+  "date_crawled": "2026-08-04T10:16:20.712311+00:00",
+  "source_file": "Thinking_Fast_and_Slow_Daniel_Kahneman.pdf",
+  "file_size_bytes": 1745,
+  "content_markdown": "# Thinking Fast And Slow Daniel Kahneman\n\nLocal source file: `Thinking_Fast_and_Slow_Daniel_Kahneman.pdf`.\n\nThis JSON snapshot records a real book supplied for Topic 7. The full document is stored in `data/landing/legal/` and is converted to Markdown by Task 3 for retrieval. The snapshot is kept intentionally short and does not reproduce copyrighted book text. Before publishing the raw PDFs or converted full text, verify that the project has redistribution rights.\n\nSuggested review angles: main thesis, target reader, core concepts, practical examples, strengths, limitations, and questions a reader should ask while studying the book.",
+  "topic": "book_review"
+}

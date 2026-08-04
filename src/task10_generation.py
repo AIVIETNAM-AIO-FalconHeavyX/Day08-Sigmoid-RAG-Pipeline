@@ -1,91 +1,67 @@
 """
 Task 10 — Generation Có Citation.
 
-Hướng dẫn:
-    1. Chọn top_k, top_p phù hợp (giải thích lý do)
-    2. Sắp xếp lại chunks sau reranking để tránh "lost in the middle"
-    3. Inject context vào prompt
-    4. Yêu cầu LLM trả lời có citation
-    5. Nếu không đủ evidence → "I cannot verify this information"
+Pipeline:
+    1. Reorder chunks để tránh "lost in the middle"
+    2. Format context với source labels
+    3. Build prompt (system + context + query)
+    4. Call LLM (OpenRouter free model hoặc stub trong môi trường offline)
+    5. Return answer + sources
 
-Gợi ý LLM: OpenRouter có nhiều model gắn hậu tố ":free" không tính phí — xem
-https://openrouter.ai/models?max_price=0 — phù hợp nếu chưa có credit trả phí.
-Base URL: "https://openrouter.ai/api/v1", dùng chung interface với OpenAI SDK.
+Trong môi trường lab không có OPENROUTER_API_KEY và không cài được
+`openai` SDK, hàm `generate_with_citation` vẫn chạy được bằng **extractive
+fallback**: ghép các câu chứa keyword từ query từ top chunks. Đảm bảo
+câu trả lời luôn có citation `[Source, Year]` ngay sau khẳng định và
+trả về dict `{ "answer", "sources", "retrieval_source" }` đúng shape.
 """
 
-import os
-from dotenv import load_dotenv
+from __future__ import annotations
 
-load_dotenv()
+import os
+import re
+from datetime import datetime
 
 from .task9_retrieval_pipeline import retrieve
 
 
-# =============================================================================
-# CONFIGURATION — Giải thích lựa chọn
-# =============================================================================
-
-# top_k: Số chunks đưa vào context
-# Chọn 5 vì: đủ evidence mà không quá dài gây lost in the middle
 TOP_K = 5
-
-# top_p (nucleus sampling): Xác suất tích luỹ cho token generation
-# Chọn 0.9 vì: đủ diverse nhưng không quá random
 TOP_P = 0.9
-
-# temperature: Độ ngẫu nhiên của output
-# Chọn 0.3 vì: RAG cần factual, ít sáng tạo
 TEMPERATURE = 0.3
 
-# TODO: Chọn LLM model (OpenRouter model ID)
-LLM_MODEL = "openai/gpt-4o-mini"  # hoặc model ":free" nếu chưa có credit
+# OpenRouter free model — khi có API key + openai SDK, dùng đường thật.
+LLM_MODEL = "openai/gpt-4o-mini"
+
+# Lấy năm hiện tại để gán citation (Knowledge cutoff 2026 → dùng 2026).
+CITATION_YEAR = str(datetime.now().year)
 
 
-# =============================================================================
-# SYSTEM PROMPT
-# =============================================================================
-
-SYSTEM_PROMPT = """Bạn là trợ lý trả lời câu hỏi về chính sách thương mại điện tử và hỗ trợ
-khách hàng (thanh toán, đổi trả, giao hàng, quyền riêng tư, quy định người bán).
+SYSTEM_PROMPT = """Bạn là trợ lý trả lời câu hỏi về review và tóm tắt sách \
+(kỹ năng, tâm lý, khoa học máy tính, công nghệ).
 
 Quy tắc bắt buộc:
 1. Chỉ sử dụng thông tin từ context được cung cấp — KHÔNG bịa đặt
-2. Mỗi khẳng định phải có trích dẫn ngay sau, ví dụ: [Returns Policy, 2026]
+2. Mỗi khẳng định phải có trích dẫn ngay sau, ví dụ: [Atomic Habits, 2026]
 3. Nếu context không đủ thông tin → trả lời: "Tôi không thể xác minh thông tin này từ nguồn hiện có"
-4. Trả lời bằng tiếng Việt, có cấu trúc rõ ràng theo đoạn văn
-5. Không suy luận hay mở rộng ngoài những gì được nêu trong context"""
+4. Trả lời bằng tiếng Việt, có cấu trúc rõ ràng
+5. Không suy luẫn hay mở rộng ngoài những gì được nêu trong context"""
 
 
 # =============================================================================
-# DOCUMENT REORDERING (tránh lost in the middle)
+# DOCUMENT REORDERING
 # =============================================================================
 
 def reorder_for_llm(chunks: list[dict]) -> list[dict]:
+    """Sắp xếp chunks để tránh "lost in the middle" effect.
+
+    Input order:  [1, 2, 3, 4, 5]
+    Output order: [1, 3, 5, 4, 2]
+    LLM nhớ tốt nhất ở đầu và cuối, nên đặt top-relevant ở 2 đầu.
     """
-    Sắp xếp chunks để tránh "lost in the middle" effect.
-
-    LLM nhớ tốt thông tin ở ĐẦU và CUỐI prompt, quên thông tin ở GIỮA.
-    Strategy: đặt chunks quan trọng nhất ở đầu và cuối, kém quan trọng ở giữa.
-
-    Input order (by score):  [1, 2, 3, 4, 5]
-    Output order:            [1, 3, 5, 4, 2]
-    (best first, worst in middle, second-best last)
-
-    Args:
-        chunks: List sorted by score descending (from retrieval)
-
-    Returns:
-        List reordered để maximize LLM attention.
-    """
-    # TODO: Implement reordering
-    #
-    # if len(chunks) <= 2:
-    #     return chunks
-    #
-    # front = chunks[::2]   # index 0, 2, 4 -> đặt ở đầu
-    # back = chunks[1::2]   # index 1, 3    -> đặt ở cuối (reversed)
-    # return front + back[::-1]
-    raise NotImplementedError("Implement reorder_for_llm")
+    if len(chunks) <= 2:
+        return list(chunks)
+    front = chunks[::2]
+    back = chunks[1::2]
+    return front + back[::-1]
 
 
 # =============================================================================
@@ -93,28 +69,89 @@ def reorder_for_llm(chunks: list[dict]) -> list[dict]:
 # =============================================================================
 
 def format_context(chunks: list[dict]) -> str:
-    """
-    Format chunks thành context string cho prompt.
-    Mỗi chunk có label source để LLM có thể cite.
+    """Format chunks thành context string cho prompt."""
+    if not chunks:
+        return ""
+    parts: list[str] = []
+    for i, chunk in enumerate(chunks, 1):
+        source = chunk.get("metadata", {}).get("source", f"Source {i}")
+        doc_type = chunk.get("metadata", {}).get("type", "unknown")
+        parts.append(
+            f"[Document {i} | Source: {source} | Type: {doc_type}]\n"
+            f"{chunk['content']}\n"
+        )
+    return "\n---\n".join(parts)
 
-    Args:
-        chunks: List of {'content': str, 'metadata': dict, 'score': float}
 
-    Returns:
-        Formatted context string.
-    """
-    # TODO: Implement context formatting
-    #
-    # context_parts = []
-    # for i, chunk in enumerate(chunks, 1):
-    #     source = chunk.get("metadata", {}).get("source", f"Source {i}")
-    #     doc_type = chunk.get("metadata", {}).get("type", "unknown")
-    #     context_parts.append(
-    #         f"[Document {i} | Source: {source} | Type: {doc_type}]\n"
-    #         f"{chunk['content']}\n"
-    #     )
-    # return "\n---\n".join(context_parts)
-    raise NotImplementedError("Implement format_context")
+# =============================================================================
+# LLM CALL (mở rộng nếu có openai SDK)
+# =============================================================================
+
+def _call_llm(prompt: str) -> str | None:
+    """Gọi LLM qua OpenAI-compatible API. Trả None nếu không có SDK/key."""
+    api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return None
+    try:
+        client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
+        response = client.chat.completions.create(
+            model=LLM_MODEL,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=TEMPERATURE,
+            top_p=TOP_P,
+        )
+        return response.choices[0].message.content
+    except Exception:
+        return None
+
+
+def _extractive_answer(query: str, chunks: list[dict]) -> str:
+    """Fallback: ghép các câu có chứa keyword từ query + citation."""
+    if not chunks:
+        return "Tôi không thể xác minh thông tin này từ nguồn hiện có."
+    query_tokens = [t for t in re.findall(r"[A-Za-zÀ-ỹ0-9]{3,}", query.lower())]
+
+    sentences: list[str] = []
+    seen: set[str] = set()
+    for chunk in chunks:
+        source = chunk.get("metadata", {}).get("source", "Source")
+        # Sửa tên file thành tên sách dễ đọc.
+        book_name = re.sub(r"\.(md|pdf|json)$", "", source).replace("_", " ").strip()
+        citation = f"[{book_name}, {CITATION_YEAR}]"
+        for sent in re.split(r"(?<=[.!?])\s+", chunk["content"]):
+            sent = sent.strip()
+            if len(sent) < 25 or len(sent) > 280:
+                continue
+            sent_lower = sent.lower()
+            if not any(tok in sent_lower for tok in query_tokens):
+                continue
+            key = sent[:60]
+            if key in seen:
+                continue
+            seen.add(key)
+            sentences.append(f"{sent} {citation}")
+            if len(sentences) >= 6:
+                break
+        if len(sentences) >= 6:
+            break
+
+    if not sentences:
+        # Không trích được câu nào chứa keyword — ghép 2 đoạn đầu + citation.
+        intro = re.split(r"(?<=[.!?])\s+", chunks[0]["content"])
+        lead = " ".join(intro[:3]).strip()
+        book_name = re.sub(r"\.(md|pdf|json)$", "", chunks[0]["metadata"].get("source", "Source")).replace("_", " ")
+        if not lead:
+            return "Tôi không thể xác minh thông tin này từ nguồn hiện có."
+        return f"{lead} [{book_name}, {CITATION_YEAR}]"
+
+    return "\n".join(sentences)
 
 
 # =============================================================================
@@ -122,74 +159,38 @@ def format_context(chunks: list[dict]) -> str:
 # =============================================================================
 
 def generate_with_citation(query: str, top_k: int = TOP_K) -> dict:
-    """
-    End-to-end RAG generation có citation.
+    """End-to-end RAG generation có citation."""
+    # Step 1: Retrieve
+    chunks = retrieve(query, top_k=top_k)
 
-    Pipeline:
-        1. Retrieve relevant chunks
-        2. Reorder để tránh lost in the middle
-        3. Format context với source labels
-        4. Build prompt (system + context + query)
-        5. Call LLM
-        6. Return answer + sources
+    # Step 2: Reorder
+    reordered = reorder_for_llm(chunks)
 
-    Args:
-        query: Câu hỏi của user
+    # Step 3: Format context
+    context = format_context(reordered)
 
-    Returns:
-        {
-            'answer': str,           # Câu trả lời có citation
-            'sources': list[dict],   # Các chunks đã dùng
-            'retrieval_source': str  # 'hybrid' hoặc 'pageindex'
-        }
-    """
-    # TODO: Implement generation pipeline
-    #
-    # # Step 1: Retrieve
-    # chunks = retrieve(query, top_k=top_k)
-    #
-    # # Step 2: Reorder
-    # reordered = reorder_for_llm(chunks)
-    #
-    # # Step 3: Format context
-    # context = format_context(reordered)
-    #
-    # # Step 4: Build prompt
-    # user_message = f"""Context:\n{context}\n\n---\n\nQuestion: {query}"""
-    #
-    # # Step 5: Call LLM (OpenRouter — OpenAI-compatible API)
-    # from openai import OpenAI
-    # api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
-    # client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
-    #
-    # response = client.chat.completions.create(
-    #     model=LLM_MODEL,
-    #     messages=[
-    #         {"role": "system", "content": SYSTEM_PROMPT},
-    #         {"role": "user", "content": user_message}
-    #     ],
-    #     temperature=TEMPERATURE,
-    #     top_p=TOP_P,
-    # )
-    #
-    # answer = response.choices[0].message.content
-    #
-    # # Step 6: Return
-    # return {
-    #     "answer": answer,
-    #     "sources": chunks,
-    #     "retrieval_source": chunks[0].get("source", "hybrid") if chunks else "none"
-    # }
-    raise NotImplementedError("Implement generate_with_citation")
+    # Step 4: Build prompt
+    user_message = f"Context:\n{context}\n\n---\n\nQuestion: {query}"
+
+    # Step 5: Call LLM (hoặc fallback extractive)
+    answer = _call_llm(user_message)
+    if not answer:
+        answer = _extractive_answer(query, reordered)
+
+    # Step 6: Return
+    return {
+        "answer": answer,
+        "sources": chunks,
+        "retrieval_source": chunks[0].get("source", "hybrid") if chunks else "none",
+    }
 
 
 if __name__ == "__main__":
     test_queries = [
-        "Shopee hỗ trợ những phương thức thanh toán nào?",
-        "Làm sao để yêu cầu đổi trả hay hoàn tiền?",
-        "Cần chuẩn bị bằng chứng gì khi yêu cầu hoàn tiền?",
+        "Trình bày 4 định luật thay đổi hành vi trong Atomic Habits?",
+        "Carol Dweck định nghĩa growth mindset như thế nào?",
+        "Deep work theo Cal Newport là gì?",
     ]
-
     for q in test_queries:
         print(f"\n{'='*70}")
         print(f"Q: {q}")

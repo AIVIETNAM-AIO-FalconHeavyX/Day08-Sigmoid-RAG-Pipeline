@@ -1,0 +1,10 @@
+{
+  "url": "local://data/landing/legal/machine-learning-yearning.pdf",
+  "title": "Machine Learning Yearning",
+  "author": "Unknown or embedded in source book",
+  "date_crawled": "2026-08-04T10:16:20.712311+00:00",
+  "source_file": "machine-learning-yearning.pdf",
+  "file_size_bytes": 4206689,
+  "content_markdown": "# Machine Learning Yearning\n\nLocal source file: `machine-learning-yearning.pdf`.\n\nThis JSON snapshot records a real book supplied for Topic 7. The full document is stored in `data/landing/legal/` and is converted to Markdown by Task 3 for retrieval. The snapshot is kept intentionally short and does not reproduce copyrighted book text. Before publishing the raw PDFs or converted full text, verify that the project has redistribution rights.\n\nSuggested review angles: main thesis, target reader, core concepts, practical examples, strengths, limitations, and questions a reader should ask while studying the book.",
+  "topic": "book_review"
+}

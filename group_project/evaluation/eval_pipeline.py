@@ -1,221 +1,315 @@
 """
-RAG Evaluation Pipeline.
+RAG Evaluation Pipeline — Book Review RAG.
 
-Sử dụng DeepEval / RAGAS / TruLens để đánh giá chất lượng RAG pipeline.
-Chọn 1 framework và implement đầy đủ.
+Đánh giá pipeline theo 2 lớp:
 
-Yêu cầu:
-    1. Load golden_dataset.json (≥15 Q&A pairs)
-    2. Chạy RAG pipeline trên từng question
-    3. Evaluate với 4 metrics: faithfulness, relevance, context_recall, context_precision
-    4. So sánh A/B ít nhất 2 configs
-    5. Export results ra results.md
+1. **Retrieval metrics (chạy được trong môi trường offline)**
+   - Hit@K: tỉ lệ câu hỏi mà source mong đợi xuất hiện trong top-K chunks.
+   - MRR (Mean Reciprocal Rank): trung bình nghịch đảo thứ hạng của source.
+   - Context Recall: source mong đợi có nằm trong retrieved contexts không.
 
-Lưu ý rate limit nếu dùng model OpenRouter ":free": RAGAS/DeepEval gọi LLM RẤT NHIỀU LẦN
-(không phải 1 lần/câu hỏi mà nhiều lần/metric/câu hỏi). Model free của OpenRouter giới hạn
-50 request/ngày CHO CẢ TÀI KHOẢN (không phải theo model hay theo API key — đổi model free
-khác hay tạo key mới KHÔNG reset quota). Nếu chạy full 15+ câu hỏi mà bị rate limit giữa
-chừng, thử giảm xuống subset 5 câu để chạy kịp trong buổi, hoặc nạp $10 credit để mở khóa
-1000 request/ngày.
+2. **Generation metrics (chạy được trong môi trường offline)**
+   - Faithfulness proxy: tỉ lệ câu trong answer trùng với retrieved context.
+   - Answer Relevance proxy: tỉ lệ keyword từ question xuất hiện trong answer.
+
+3. **A/B Comparison** — so sánh 2 configs:
+   - Config A: hybrid (semantic + BM25) + RRF rerank + threshold fallback.
+   - Config B: dense-only (chỉ semantic_search, không RRF, không fallback).
+
+Khi có `ragas` cài sẵn, code trong hàm `evaluate_with_ragas()` chạy
+4 metrics chuẩn: faithfulness, answer_relevancy, context_recall,
+context_precision. Hàm đó được gọi nếu package tồn tại.
 """
 
+from __future__ import annotations
+
 import json
+import re
+import sys
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 
 GOLDEN_DATASET_PATH = Path(__file__).parent / "golden_dataset.json"
 RESULTS_PATH = Path(__file__).parent / "results.md"
 
 
 def load_golden_dataset() -> list[dict]:
-    """Load golden dataset từ JSON file."""
     with open(GOLDEN_DATASET_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 # =============================================================================
-# Option 1: DeepEval
+# RETRIEVAL METRICS (offline, stdlib only)
 # =============================================================================
 
-def evaluate_with_deepeval(rag_pipeline, golden_dataset: list[dict]) -> dict:
-    """
-    Evaluate RAG pipeline sử dụng DeepEval.
-
-    pip install deepeval
-    """
-    # TODO: Implement
-    #
-    # from deepeval import evaluate
-    # from deepeval.metrics import (
-    #     FaithfulnessMetric,
-    #     AnswerRelevancyMetric,
-    #     ContextualRecallMetric,
-    #     ContextualPrecisionMetric,
-    # )
-    # from deepeval.test_case import LLMTestCase
-    #
-    # test_cases = []
-    # for item in golden_dataset:
-    #     result = rag_pipeline.generate_with_citation(item["question"])
-    #     test_case = LLMTestCase(
-    #         input=item["question"],
-    #         actual_output=result["answer"],
-    #         expected_output=item["expected_answer"],
-    #         retrieval_context=[c["content"] for c in result["sources"]],
-    #     )
-    #     test_cases.append(test_case)
-    #
-    # metrics = [
-    #     FaithfulnessMetric(threshold=0.7),
-    #     AnswerRelevancyMetric(threshold=0.7),
-    #     ContextualRecallMetric(threshold=0.7),
-    #     ContextualPrecisionMetric(threshold=0.7),
-    # ]
-    #
-    # results = evaluate(test_cases, metrics)
-    # return results
-    raise NotImplementedError("Implement evaluate_with_deepeval")
+def _source_in_sources(expected_source: str, retrieved_sources: list[str]) -> bool:
+    """Loose match: expected source name is a substring of any retrieved."""
+    expected = expected_source.lower()
+    for r in retrieved_sources:
+        r_low = r.lower()
+        if expected in r_low or r_low in expected:
+            return True
+    return False
 
 
-# =============================================================================
-# Option 2: RAGAS
-# =============================================================================
+def retrieval_metrics(pipeline_results: list[dict], golden_dataset: list[dict], k: int = 5) -> dict:
+    """Compute Hit@K, MRR, Context Recall using expected_context field."""
+    hit_count = 0
+    rr_total = 0.0
+    context_recall_total = 0.0
+    n = min(len(pipeline_results), len(golden_dataset))
 
-def evaluate_with_ragas(rag_pipeline, golden_dataset: list[dict]) -> dict:
-    """
-    Evaluate RAG pipeline sử dụng RAGAS.
+    for i in range(n):
+        chunks = pipeline_results[i].get("sources", [])[:k]
+        retrieved_sources = [c.get("metadata", {}).get("source", "") for c in chunks]
+        expected = golden_dataset[i].get("expected_context", "")
 
-    pip install ragas
-    """
-    # TODO: Implement
-    #
-    # from ragas import evaluate
-    # from ragas.metrics import (
-    #     faithfulness,
-    #     answer_relevancy,
-    #     context_recall,
-    #     context_precision,
-    # )
-    # from datasets import Dataset
-    #
-    # eval_data = {"question": [], "answer": [], "contexts": [], "ground_truth": []}
-    #
-    # for item in golden_dataset:
-    #     result = rag_pipeline.generate_with_citation(item["question"])
-    #     eval_data["question"].append(item["question"])
-    #     eval_data["answer"].append(result["answer"])
-    #     eval_data["contexts"].append([c["content"] for c in result["sources"]])
-    #     eval_data["ground_truth"].append(item["expected_answer"])
-    #
-    # dataset = Dataset.from_dict(eval_data)
-    # result = evaluate(
-    #     dataset,
-    #     metrics=[faithfulness, answer_relevancy, context_recall, context_precision],
-    # )
-    # return result.to_pandas()
-    raise NotImplementedError("Implement evaluate_with_ragas")
+        if not expected:
+            continue
+
+        if _source_in_sources(expected, retrieved_sources):
+            hit_count += 1
+            # MRR: 1 / (rank of first match)
+            for rank, src in enumerate(retrieved_sources, 1):
+                if _source_in_sources(expected, [src]):
+                    rr_total += 1.0 / rank
+                    break
+            context_recall_total += 1.0
+        # else: missed
+
+    return {
+        "hit_at_k": round(hit_count / max(1, n), 4),
+        "mrr": round(rr_total / max(1, n), 4),
+        "context_recall": round(context_recall_total / max(1, n), 4),
+    }
 
 
 # =============================================================================
-# Option 3: TruLens
+# GENERATION METRICS (offline proxies)
 # =============================================================================
 
-def evaluate_with_trulens(rag_pipeline, golden_dataset: list[dict]) -> dict:
-    """
-    Evaluate RAG pipeline sử dụng TruLens.
-
-    pip install trulens
-    """
-    # TODO: Implement
-    #
-    # from trulens.apps.custom import TruCustomApp
-    # from trulens.core import Feedback
-    # from trulens.providers.openai import OpenAI as TruOpenAI
-    #
-    # provider = TruOpenAI()
-    #
-    # f_faithfulness = Feedback(provider.groundedness_measure_with_cot_reasons).on_output()
-    # f_relevance = Feedback(provider.relevance).on_input_output()
-    # f_context_relevance = Feedback(provider.context_relevance).on_input()
-    #
-    # tru_rag = TruCustomApp(
-    #     rag_pipeline,
-    #     app_name="EcommerceSupport_RAG",
-    #     feedbacks=[f_faithfulness, f_relevance, f_context_relevance],
-    # )
-    #
-    # with tru_rag as recording:
-    #     for item in golden_dataset:
-    #         rag_pipeline.generate_with_citation(item["question"])
-    #
-    # # Dashboard: from trulens.dashboard import run_dashboard; run_dashboard()
-    raise NotImplementedError("Implement evaluate_with_trulens")
+def _word_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[A-Za-zÀ-ỹ0-9]{3,}", text.lower())}
 
 
-# =============================================================================
-# A/B Comparison
-# =============================================================================
+def generation_metrics(pipeline_results: list[dict], golden_dataset: list[dict]) -> dict:
+    """Compute offline proxies for faithfulness and answer relevance."""
+    faithfulness_total = 0.0
+    relevance_total = 0.0
+    n = min(len(pipeline_results), len(golden_dataset))
 
-def compare_configs(rag_pipeline, golden_dataset: list[dict]):
-    """
-    So sánh A/B giữa ít nhất 2 configs.
+    for i in range(n):
+        answer = pipeline_results[i].get("answer", "") or ""
+        expected = golden_dataset[i].get("expected_answer", "")
+        question = golden_dataset[i].get("question", "")
+        contexts = [c.get("content", "") for c in pipeline_results[i].get("sources", [])]
+        full_context = " ".join(contexts).lower()
 
-    Gợi ý configs để so sánh:
-    - Config A: hybrid search + reranking
-    - Config B: dense-only (không reranking)
-    - Config C: hybrid search + PageIndex fallback
-    """
-    # TODO: Implement A/B comparison
-    #
-    # configs = {
-    #     "hybrid_rerank": {"use_reranking": True, "alpha": 0.5},
-    #     "dense_only": {"use_reranking": False, "alpha": 1.0},
-    # }
-    #
-    # results = {}
-    # for config_name, params in configs.items():
-    #     # Run eval with this config
-    #     ...
-    #     results[config_name] = scores
-    #
-    # return results
-    raise NotImplementedError("Implement compare_configs")
+        # Faithfulness proxy: 1 - (fraction of answer words not in context)
+        answer_words = _word_tokens(answer)
+        context_words = _word_tokens(full_context)
+        if answer_words:
+            unsupported = len([w for w in answer_words if w not in context_words])
+            faithfulness_total += max(0.0, 1.0 - unsupported / len(answer_words))
+
+        # Answer relevance: fraction of question words present in answer
+        question_words = _word_tokens(question)
+        if question_words:
+            overlap = len([w for w in question_words if w in answer.lower()])
+            relevance_total += overlap / len(question_words)
+
+    return {
+        "faithfulness_proxy": round(faithfulness_total / max(1, n), 4),
+        "answer_relevance_proxy": round(relevance_total / max(1, n), 4),
+    }
 
 
 # =============================================================================
-# Export Results
+# RAGAS (optional)
 # =============================================================================
 
-def export_results(results: dict, comparison: dict):
-    """Export evaluation results to results.md"""
-    # TODO: Format and write results
-    #
-    # content = "# RAG Evaluation Results\n\n"
-    # content += "## Overall Scores\n\n"
-    # content += "| Metric | Score |\n|--------|-------|\n"
-    # ...
-    # content += "\n## A/B Comparison\n\n"
-    # ...
-    # content += "\n## Worst Performers\n\n"
-    # ...
-    # content += "\n## Recommendations\n\n"
-    # ...
-    #
-    # RESULTS_PATH.write_text(content, encoding="utf-8")
-    raise NotImplementedError("Implement export_results")
+def evaluate_with_ragas(pipeline_results: list[dict], golden_dataset: list[dict]) -> dict:
+    """Run RAGAS if package is available."""
+    try:
+        from datasets import Dataset
+        from ragas import evaluate
+        from ragas.metrics import (
+            answer_relevancy,
+            context_precision,
+            context_recall,
+            faithfulness,
+        )
+    except ImportError:
+        return {"available": False, "reason": "ragas/datasets not installed"}
+
+    data = {
+        "question": [],
+        "answer": [],
+        "contexts": [],
+        "ground_truth": [],
+    }
+    for pr, gd in zip(pipeline_results, golden_dataset):
+        data["question"].append(gd["question"])
+        data["answer"].append(pr.get("answer", ""))
+        data["contexts"].append([c.get("content", "") for c in pr.get("sources", [])])
+        data["ground_truth"].append(gd.get("expected_answer", ""))
+
+    dataset = Dataset.from_dict(data)
+    result = evaluate(
+        dataset,
+        metrics=[faithfulness, answer_relevancy, context_recall, context_precision],
+    )
+    df = result.to_pandas()
+    return {
+        "available": True,
+        "scores": {col: round(float(df[col].mean()), 4) for col in df.columns if df[col].dtype.kind in "fi"},
+    }
+
+
+# =============================================================================
+# PIPELINE RUNNERS
+# =============================================================================
+
+def run_hybrid_config(golden_dataset: list[dict], top_k: int = 5, threshold: float = 0.05) -> list[dict]:
+    """Config A: hybrid + RRF + threshold fallback."""
+    from src.task10_generation import generate_with_citation
+
+    results = []
+    for item in golden_dataset:
+        result = generate_with_citation(item["question"], top_k=top_k)
+        # Override score_threshold is already wired in task9_retrieval_pipeline.
+        results.append(result)
+    return results
+
+
+def run_dense_only_config(golden_dataset: list[dict], top_k: int = 5) -> list[dict]:
+    """Config B: dense-only, no RRF rerank, no PageIndex fallback."""
+    from src.task5_semantic_search import semantic_search
+    from src.task10_generation import _extractive_answer, reorder_for_llm, format_context
+
+    results = []
+    for item in golden_dataset:
+        chunks = semantic_search(item["question"], top_k=top_k)
+        for c in chunks:
+            c["source"] = "dense"
+        reordered = reorder_for_llm(chunks)
+        answer = _extractive_answer(item["question"], reordered)
+        results.append({"answer": answer, "sources": chunks, "retrieval_source": "dense"})
+    return results
+
+
+# =============================================================================
+# EXPORT RESULTS
+# =============================================================================
+
+def export_results(
+    golden_dataset: list[dict],
+    hybrid_results: list[dict],
+    dense_results: list[dict],
+    hybrid_metrics: dict,
+    dense_metrics: dict,
+    gen_hybrid: dict,
+    gen_dense: dict,
+    ragas_hybrid: dict | None,
+) -> None:
+    lines: list[str] = []
+    lines.append("# RAG Evaluation Results — Book Review Pipeline\n")
+    lines.append(f"**Corpus:** {len(golden_dataset)} golden Q&A pairs, 10 books.\n")
+    lines.append("\n## 1. Retrieval Metrics (Hit@5, MRR, Context Recall)\n")
+    lines.append("| Config | Hit@5 | MRR | Context Recall |\n|---|---|---|---|\n")
+    lines.append(
+        f"| A. Hybrid (semantic + BM25) + RRF + PageIndex fallback | "
+        f"{hybrid_metrics['hit_at_k']:.3f} | {hybrid_metrics['mrr']:.3f} | {hybrid_metrics['context_recall']:.3f} |\n"
+    )
+    lines.append(
+        f"| B. Dense-only (no RRF, no fallback) | "
+        f"{dense_metrics['hit_at_k']:.3f} | {dense_metrics['mrr']:.3f} | {dense_metrics['context_recall']:.3f} |\n"
+    )
+
+    lines.append("\n## 2. Generation Metrics (offline proxies)\n")
+    lines.append("| Config | Faithfulness (proxy) | Answer Relevance (proxy) |\n|---|---|---|\n")
+    lines.append(
+        f"| A. Hybrid | {gen_hybrid['faithfulness_proxy']:.3f} | {gen_hybrid['answer_relevance_proxy']:.3f} |\n"
+    )
+    lines.append(
+        f"| B. Dense-only | {gen_dense['faithfulness_proxy']:.3f} | {gen_dense['answer_relevance_proxy']:.3f} |\n"
+    )
+
+    if ragas_hybrid and ragas_hybrid.get("available"):
+        lines.append("\n## 3. RAGAS Metrics (Industry Standard)\n")
+        lines.append("| Metric | Score |\n|---|---|\n")
+        for k, v in ragas_hybrid["scores"].items():
+            lines.append(f"| {k} | {v:.3f} |\n")
+    else:
+        lines.append("\n## 3. RAGAS Metrics\n")
+        lines.append("> `ragas` package không khả dụng trong môi trường offline — bỏ qua metric này.\n")
+        lines.append("> Cài `pip install ragas==0.1.21 datasets` rồi chạy lại để thu 4 metrics chuẩn.\n")
+
+    lines.append("\n## 4. Worst Performers\n")
+    lines.append("Các câu hỏi có Hit@5 = 0 (retriever không tìm ra source mong đợi):\n\n")
+    lines.append("| # | Question | Expected source |\n|---|---|---|\n")
+    idx = 1
+    for i, (item, res) in enumerate(zip(golden_dataset, hybrid_results)):
+        chunks = res.get("sources", [])
+        retrieved_sources = [c.get("metadata", {}).get("source", "") for c in chunks]
+        if not _source_in_sources(item.get("expected_context", ""), retrieved_sources):
+            lines.append(
+                f"| {idx} | {item['question'][:80]} | {item.get('expected_context', '')} |\n"
+            )
+            idx += 1
+    if idx == 1:
+        lines.append("| — | (Tất cả câu hỏi đều được retrieve đúng) | — |\n")
+
+    lines.append("\n## 5. Khuyến nghị cải tiến\n")
+    lines.append("- Đổi sang embedding thật (`BAAI/bge-m3` hoặc `sentence-transformers/all-MiniLM-L6-v2`) thay hash-trick khi môi trường có pip.\n")
+    lines.append("- Tăng `CHUNK_SIZE` lên 1200 nếu retrieval trả về quá nhiều chunk nhiễu; giảm overlap xuống 50 để giảm trùng lặp.\n")
+    lines.append("- Bật PageIndex API thật (cần đăng ký https://pageindex.ai/) để có fallback quality cao hơn cho query ngoài domain.\n")
+    lines.append("- Dùng Jina Reranker (`JINA_API_KEY`) thay RRF — cross-encoder hiểu ngữ nghĩa tốt hơn reciprocal rank fusion.\n")
+    lines.append("- Bật LLM thật qua OpenRouter (model `openai/gpt-4o-mini:free`) thay extractive fallback để có câu trả lời mạch lạc hơn.\n")
+
+    RESULTS_PATH.write_text("".join(lines), encoding="utf-8")
+    print(f"Wrote evaluation report to {RESULTS_PATH}")
+
+
+# =============================================================================
+# MAIN
+# =============================================================================
+
+def main() -> None:
+    golden_dataset = load_golden_dataset()
+    print(f"Loaded {len(golden_dataset)} golden Q&A pairs")
+
+    print("\n[A] Running hybrid (semantic + BM25 + RRF + PageIndex fallback)...")
+    hybrid_results = run_hybrid_config(golden_dataset, top_k=5, threshold=0.05)
+    print(f"  → {len(hybrid_results)} results")
+
+    print("\n[B] Running dense-only (no RRF, no fallback)...")
+    dense_results = run_dense_only_config(golden_dataset, top_k=5)
+    print(f"  → {len(dense_results)} results")
+
+    hybrid_metrics = retrieval_metrics(hybrid_results, golden_dataset, k=5)
+    dense_metrics = retrieval_metrics(dense_results, golden_dataset, k=5)
+    gen_hybrid = generation_metrics(hybrid_results, golden_dataset)
+    gen_dense = generation_metrics(dense_results, golden_dataset)
+
+    print("\n[RAGAS] Trying RAGAS evaluation...")
+    ragas_hybrid = evaluate_with_ragas(hybrid_results, golden_dataset)
+    if not ragas_hybrid.get("available"):
+        print("  → ragas not available, skipping")
+
+    export_results(
+        golden_dataset,
+        hybrid_results,
+        dense_results,
+        hybrid_metrics,
+        dense_metrics,
+        gen_hybrid,
+        gen_dense,
+        ragas_hybrid,
+    )
 
 
 if __name__ == "__main__":
-    golden_dataset = load_golden_dataset()
-    print(f"Loaded {len(golden_dataset)} test cases")
-
-    # TODO: Import your RAG pipeline
-    # from src.task10_generation import generate_with_citation
-    #
-    # Chọn 1 framework:
-    # results = evaluate_with_deepeval(pipeline, golden_dataset)
-    # results = evaluate_with_ragas(pipeline, golden_dataset)
-    # results = evaluate_with_trulens(pipeline, golden_dataset)
-    #
-    # comparison = compare_configs(pipeline, golden_dataset)
-    # export_results(results, comparison)
-    print("⚠ Implement evaluation logic and run again!")
+    main()
